@@ -295,7 +295,7 @@ function opcoesCanais(canais, selecionado) {
     return opcoes.join('');
 }
 
-function paginaServidor({ sessao, guild, canais, idiomas, cfg, erros, avisos, guardado, jogadores, relatorio = null, relatorioEnviado = false }) {
+function paginaServidor({ sessao, guild, canais, idiomas, cfg, erros, avisos, guardado, jogadores, relatorio = null, relatorioEnviado = false, cargos = [] }) {
     let cartaoRelatorio = '';
     if (relatorio) {
         let conteudo;
@@ -337,6 +337,10 @@ ${cartaoRelatorio}
   <label for="language">Language</label>
   <select id="language" name="language" required>${Object.entries(idiomas).map(([codigo, i]) => `<option value="${esc(codigo)}"${codigo === cfg.language ? ' selected' : ''}>${esc(i.nome)}</option>`).join('')}</select>
   <div class="ajuda">Language of the monthly report and of the command replies in this server.</div>
+
+  <label for="reportRoleId">Role to mention</label>
+  <select id="reportRoleId" name="reportRoleId"><option value="">No mention</option>${cargos.map((c) => `<option value="${esc(c.id)}"${c.id === cfg.reportRoleId ? ' selected' : ''}>@${esc(c.nome)}</option>`).join('')}</select>
+  <div class="ajuda">Mentioned at the top of the report, so everyone with that role gets notified (e.g. @cs).</div>
 
   <label class="caixa"><input type="checkbox" name="reportEnabled"${cfg.reportEnabled ? ' checked' : ''}> Post the monthly report</label>
 

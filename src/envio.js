@@ -24,11 +24,14 @@ async function enviarRelatorio({ client, db, guildId, mes }) {
             mencionados.add(discordDe.get(s));
             return `<@${discordDe.get(s)}>`;
         };
-        const content = mensagemRelatorio({ vencedores, mes, idioma: cfg.language, mencao });
+        const relatorio = mensagemRelatorio({ vencedores, mes, idioma: cfg.language, mencao });
+        // The chosen role (e.g. @cs) is mentioned first, so everyone gets the report
+        const content = cfg.reportRoleId ? `<@&${cfg.reportRoleId}>\n${relatorio}` : relatorio;
 
         const canal = await guild.channels.fetch(cfg.reportChannelId);
         if (!canal) throw new Error(`report channel ${cfg.reportChannelId} not found`);
-        await canal.send({ content, allowedMentions: { users: [...mencionados] } });
+        const allowedMentions = { users: [...mencionados], ...(cfg.reportRoleId && { roles: [cfg.reportRoleId] }) };
+        await canal.send({ content, allowedMentions });
         db.marcarRelatorio(guildId, mes);
         console.log(`📊 Monthly report for ${mes} sent in ${guild.name}`);
         return { ok: true };

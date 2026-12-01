@@ -2,6 +2,11 @@
 
 Each version is a GitHub tag. To install a specific version, see [Versions](README.md#versions) in the README.
 
+## v0.13.0
+
+- **Role mention in the monthly report**: pick a role in the server settings (e.g. @cs) and the report starts by mentioning it, so everyone with that role is notified. The settings page warns if the role isn't mentionable and the bot can't mention it anyway.
+- The database is upgraded automatically (v6).
+
 ## v0.12.1
 
 - **Send last month's report now**: a button in the server settings (Manage Server) that posts last month's report in the report channel right away. Useful for a server set up after the month ended, which skips that month's automatic report. A month's report is still only ever sent once.

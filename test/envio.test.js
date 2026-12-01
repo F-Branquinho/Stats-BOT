@@ -107,3 +107,11 @@ test('enviarRelatorio needs a report channel, and reports a failed send', async 
     }
     assert.strictEqual(db.relatorioEnviado('g1', '2026-10'), false);
 });
+
+test('the report starts by mentioning the chosen role, and allows pinging it', async () => {
+    const { db, client, enviadas } = preparar();
+    db.guardarServidor('g1', { reportChannelId: 'c1', language: 'pt', reportEnabled: true, reportRoleId: '555' }, CONFIGURADO);
+    await enviarRelatorios({ client, db, agora: AGORA });
+    assert.ok(enviadas[0].content.startsWith('<@&555>\n'));
+    assert.deepStrictEqual(enviadas[0].allowedMentions, { users: ['d1'], roles: ['555'] });
+});

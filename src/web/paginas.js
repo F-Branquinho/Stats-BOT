@@ -14,7 +14,7 @@ const { TABELAS, ordemValida, paginaTabela, paginaPerfil } = require('./views-ta
 
 const TIPOS_TEXTO = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
 const PERIODOS = new Set(['mes', 'mes_passado', 'sempre']);
-const { ViewChannel, SendMessages, ManageGuild } = PermissionFlagsBits;
+const { ViewChannel, SendMessages, ManageGuild, MentionEveryone } = PermissionFlagsBits;
 const ULTIMAS_PARTIDAS = 20;
 // Match type filter → Leetify data sources (null: all counted types)
 const FONTES = { todas: null, premier: ['matchmaking'], competitivo: ['matchmaking_competitive'], faceit: ['faceit'] };
@@ -24,6 +24,23 @@ function canaisDeTexto(guild) {
         .filter((c) => TIPOS_TEXTO.includes(c.type))
         .sort((a, b) => (a.parent?.rawPosition ?? -1) - (b.parent?.rawPosition ?? -1) || a.rawPosition - b.rawPosition)
         .map((c) => ({ id: c.id, nome: c.name, categoria: c.parent?.name ?? null }));
+}
+
+/** Roles that can be mentioned in the report: not @everyone and not the bots' own roles, highest first. */
+function cargosMencionaveis(guild) {
+    return [...guild.roles.cache.values()]
+        .filter((r) => r.id !== guild.id && !r.managed)
+        .sort((a, b) => b.position - a.position)
+        .map((r) => ({ id: r.id, nome: r.name }));
+}
+
+/** A role only pings if it is mentionable, or if the bot has Mention Everyone in the channel. */
+function avisoCargo(guild, cfg) {
+    const cargo = cfg.reportRoleId ? guild.roles.cache.get(cfg.reportRoleId) : null;
+    if (!cargo || cargo.mentionable) return [];
+    const canal = guild.channels.cache.get(cfg.reportChannelId);
+    if (canal?.permissionsFor(guild.members.me)?.has(MentionEveryone)) return [];
+    return [`@${cargo.name} isn't mentionable, so it won't notify anyone. In Discord, turn on "Allow anyone to @mention this role" for it, or give the bot the Mention @everyone permission.`];
 }
 
 /** What the bot is missing to post the report in the chosen channel. */
@@ -162,7 +179,8 @@ function registar(app, { cliente, db, obterSessao, exigirSessao, exigirCsrf, cam
             idiomas: IDIOMAS,
             cfg: atual,
             erros,
-            avisos: permissoesEmFalta(guild, atual.reportChannelId),
+            avisos: [...permissoesEmFalta(guild, atual.reportChannelId), ...avisoCargo(guild, atual)],
+            cargos: cargosMencionaveis(guild),
             guardado,
             jogadores: jogadoresLigados().size,
             relatorio: { mes, nome: nomeDoMes(mes, 'en'), enviado: db.relatorioEnviado(guild.id, mes) },
@@ -211,11 +229,13 @@ function registar(app, { cliente, db, obterSessao, exigirSessao, exigirCsrf, cam
                 reportChannelId: campo(req, 'reportChannelId') || null,
                 language: campo(req, 'language'),
                 reportEnabled: req.body.reportEnabled === 'on',
+                reportRoleId: campo(req, 'reportRoleId') || null,
             };
             const erros = [];
             if (cfg.reportChannelId && !canaisDeTexto(guild).some((c) => c.id === cfg.reportChannelId)) erros.push('Choose a text channel for the report.');
             if (cfg.reportEnabled && !cfg.reportChannelId) erros.push('Choose the report channel, or turn the monthly report off.');
             if (!IDIOMAS[cfg.language]) erros.push('Choose a language.');
+            if (cfg.reportRoleId && !cargosMencionaveis(guild).some((c) => c.id === cfg.reportRoleId)) erros.push('Choose a role from the list.');
             if (erros.length) return res.status(400).send(await renderServidor(req, guild, { cfg, erros }));
 
             db.guardarServidor(guild.id, cfg);

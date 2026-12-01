@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS api_usage (
 );
 `;
 
-const VERSAO = 5;
+const VERSAO = 6;
 
 // Columns added after v1, in this order, by migrar() (also on a new database, so both end up the same).
 // Matches stored before a column existed get it filled the next time Leetify sends them.
@@ -127,6 +127,8 @@ function migrar(db) {
     // so the same match from Leetify and from FACEIT is stored once; the player's FACEIT account is cached.
     acrescentarColunas(db, 'matches', { source_match_id: 'TEXT' });
     acrescentarColunas(db, 'players', { faceit_id: 'TEXT', faceit_at: 'TEXT' });
+    // v6: role mentioned at the top of the monthly report
+    acrescentarColunas(db, 'guilds', { report_role_id: 'TEXT' });
     db.pragma(`user_version = ${VERSAO}`);
 }
 
@@ -226,9 +228,10 @@ function abrirBD(ficheiro) {
                 faceit = COALESCE(excluded.faceit, faceit), faceit_elo = COALESCE(excluded.faceit_elo, faceit_elo),
                 clutch = excluded.clutch, opening = excluded.opening, updated_at = excluded.updated_at`),
         servidor: db.prepare('SELECT * FROM guilds WHERE guild_id = ?'),
-        guardarServidor: db.prepare(`INSERT INTO guilds VALUES (@guildId, @reportChannelId, @language, @reportEnabled, @agora)
+        guardarServidor: db.prepare(`INSERT INTO guilds (guild_id, report_channel_id, language, report_enabled, configured_at, report_role_id)
+            VALUES (@guildId, @reportChannelId, @language, @reportEnabled, @agora, @reportRoleId)
             ON CONFLICT (guild_id) DO UPDATE SET report_channel_id = excluded.report_channel_id,
-                language = excluded.language, report_enabled = excluded.report_enabled`),
+                language = excluded.language, report_enabled = excluded.report_enabled, report_role_id = excluded.report_role_id`),
         relatorio: db.prepare('SELECT 1 FROM reports WHERE guild_id = ? AND month = ?'),
         marcarRelatorio: db.prepare('INSERT OR IGNORE INTO reports VALUES (?, ?, ?)'),
         pedidos: db.prepare('SELECT requests FROM api_usage WHERE day = ?'),
@@ -386,6 +389,7 @@ function abrirBD(ficheiro) {
                 reportEnabled: g ? g.report_enabled === 1 : true,
                 // When the server was first set up (no report for months before that)
                 configuredAt: g?.configured_at ?? null,
+                reportRoleId: g?.report_role_id ?? null,
             };
         },
         guardarServidor(guildId, cfg, agora = new Date()) {
@@ -395,6 +399,7 @@ function abrirBD(ficheiro) {
                 language: cfg.language,
                 reportEnabled: cfg.reportEnabled ? 1 : 0,
                 agora: agora.toISOString(),
+                reportRoleId: cfg.reportRoleId ?? null,
             });
         },
         relatorioEnviado: (guildId, mes) => Boolean(q.relatorio.get(guildId, mes)),

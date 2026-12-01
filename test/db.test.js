@@ -117,9 +117,9 @@ test('guardarPerfil keeps the latest Leetify ratings', () => {
 
 test('servidor defaults and guardarServidor', () => {
     const db = abrirBD(':memory:');
-    assert.deepStrictEqual(db.servidor('g1'), { reportChannelId: null, language: 'pt', reportEnabled: true, configuredAt: null });
+    assert.deepStrictEqual(db.servidor('g1'), { reportChannelId: null, language: 'pt', reportEnabled: true, configuredAt: null, reportRoleId: null });
     db.guardarServidor('g1', { reportChannelId: 'c1', language: 'en', reportEnabled: false }, new Date('2026-10-01T00:00:00Z'));
-    assert.deepStrictEqual(db.servidor('g1'), { reportChannelId: 'c1', language: 'en', reportEnabled: false, configuredAt: '2026-10-01T00:00:00.000Z' });
+    assert.deepStrictEqual(db.servidor('g1'), { reportChannelId: 'c1', language: 'en', reportEnabled: false, configuredAt: '2026-10-01T00:00:00.000Z', reportRoleId: null });
 });
 
 test('relatorioEnviado / marcarRelatorio per guild and month', () => {
@@ -173,7 +173,7 @@ test('an existing database gets the HE columns, and old matches are filled in wh
     const novo = db.guardarPartida(premier, { ...stats(premier, 's1'), he_thrown: 10, he_foes_damage_avg: 2.4, he_friends_damage_avg: 0 });
     assert.strictEqual(novo, false);
     assert.strictEqual(db.partidasDe(['s1'], null, null)[0].he_foes_damage, 24);
-    assert.strictEqual(db.bd.pragma('user_version', { simple: true }), 5);
+    assert.strictEqual(db.bd.pragma('user_version', { simple: true }), 6);
     db.fechar();
 });
 
@@ -209,7 +209,7 @@ test('a v2 database gets the v3 columns, filled in when Leetify sends the match 
     const [p] = db.partidasDe(['s1'], null, null);
     assert.strictEqual(p.total_damage, 1974);
     assert.strictEqual(p.mvps, 2);
-    assert.strictEqual(db.bd.pragma('user_version', { simple: true }), 5);
+    assert.strictEqual(db.bd.pragma('user_version', { simple: true }), 6);
     db.fechar();
 });
 
@@ -353,4 +353,13 @@ test('sozinho: no other linked player on the same team in that match', () => {
     partida('desligado', 's1', 2); partida('desligado', 's9', 2);
     const sozinho = Object.fromEntries(db.partidasDe(['s1'], null, null).map((p) => [p.match_id, p.sozinho]));
     assert.deepStrictEqual(sozinho, { sozinha: 1, juntos: 0, contra: 1, antiga: 0, desligado: 1 });
+});
+
+test('servidor keeps the role to mention in the report', () => {
+    const db = abrirBD(':memory:');
+    assert.strictEqual(db.servidor('g1').reportRoleId, null);
+    db.guardarServidor('g1', { reportChannelId: 'c1', language: 'pt', reportEnabled: true, reportRoleId: 'r1' });
+    assert.strictEqual(db.servidor('g1').reportRoleId, 'r1');
+    db.guardarServidor('g1', { reportChannelId: 'c1', language: 'pt', reportEnabled: true, reportRoleId: null });
+    assert.strictEqual(db.servidor('g1').reportRoleId, null);
 });

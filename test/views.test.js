@@ -242,3 +242,15 @@ test('server settings: a button to send last month\'s report now, disabled once 
     const semCanal = paginaServidor({ ...base, cfg: { ...base.cfg, reportChannelId: null }, relatorio: { mes: '2026-11', nome: 'November 2026', enviado: false } });
     assert.match(semCanal, /Choose a report channel/);
 });
+
+test('server settings: a role to mention in the report', () => {
+    const { paginaServidor } = require('../src/web/views');
+    const html = paginaServidor({
+        sessao, guild, canais: [], idiomas: { pt: { nome: 'Português' } }, erros: [], avisos: [], guardado: false, jogadores: 1,
+        cfg: { reportChannelId: null, language: 'pt', reportEnabled: true, reportRoleId: 'r2' },
+        cargos: [{ id: 'r1', nome: 'admin' }, { id: 'r2', nome: 'cs' }],
+    });
+    assert.match(html, /<select id="reportRoleId" name="reportRoleId">/);
+    assert.match(html, /<option value="">No mention<\/option>/);
+    assert.match(html, /<option value="r2" selected>@cs<\/option>/);
+});
