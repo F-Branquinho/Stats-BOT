@@ -295,7 +295,22 @@ function opcoesCanais(canais, selecionado) {
     return opcoes.join('');
 }
 
-function paginaServidor({ sessao, guild, canais, idiomas, cfg, erros, avisos, guardado, jogadores }) {
+function paginaServidor({ sessao, guild, canais, idiomas, cfg, erros, avisos, guardado, jogadores, relatorio = null, relatorioEnviado = false }) {
+    let cartaoRelatorio = '';
+    if (relatorio) {
+        let conteudo;
+        if (relatorio.enviado) conteudo = `<p class="suave">The ${esc(relatorio.nome)} report was already sent.</p>`;
+        else if (!cfg.reportChannelId) conteudo = '<p class="suave">Choose a report channel below and save, then you can send it from here.</p>';
+        else conteudo = `<form method="post" action="/server/${esc(guild.id)}/report">
+    <input type="hidden" name="csrf" value="${esc(sessao.csrf)}">
+    <button class="botao secundario" type="submit">Send the ${esc(relatorio.nome)} report now</button>
+  </form>`;
+        cartaoRelatorio = `<div class="cartao">
+  <h2>Last month's report</h2>
+  <p class="suave">Sent on the 1st at 12:00. A server set up during a month skips that month's automatic report; send it from here instead.</p>
+  ${conteudo}
+</div>`;
+    }
     return layout(`${guild.name}: settings`, `
 ${cabecalho(sessao)}
 <p><a href="/s/${esc(guild.id)}">← Table</a></p>
@@ -304,8 +319,10 @@ ${cabecalho(sessao)}
   <h1 class="nome" style="margin:0">${esc(guild.name)}</h1>
 </div>
 ${guardado ? alertas('ok', ['Settings saved.']) : ''}
+${relatorioEnviado ? alertas('ok', ['Report sent to the report channel.']) : ''}
 ${alertas('erro', erros)}
 ${alertas('aviso', avisos)}
+${cartaoRelatorio}
 <div class="cartao">
   <p>🔗 ${jogadores} ${jogadores === 1 ? 'member has' : 'members have'} linked a Steam account. Others can use <code>/link</code>.</p>
 </div>

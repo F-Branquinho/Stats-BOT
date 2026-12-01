@@ -226,3 +226,19 @@ test('profile: a solo match shows its points with the bonus and a marker', () =>
     });
     assert.match(html, /<td>8 <span class="nota" title="Played solo: \+1">solo<\/span><\/td>/);
 });
+
+test('server settings: a button to send last month\'s report now, disabled once sent', () => {
+    const { paginaServidor } = require('../src/web/views');
+    const base = {
+        sessao, guild, canais: [{ id: 'c1', nome: 'stats', categoria: null }], idiomas: { pt: { nome: 'Português' } },
+        cfg: { reportChannelId: 'c1', language: 'pt', reportEnabled: true }, erros: [], avisos: [], guardado: false, jogadores: 3,
+    };
+    const porEnviar = paginaServidor({ ...base, relatorio: { mes: '2026-11', nome: 'November 2026', enviado: false } });
+    assert.match(porEnviar, /<form[^>]*method="post"[^>]*action="\/server\/g1\/report"/);
+    assert.match(porEnviar, /Send the November 2026 report now/);
+    const enviado = paginaServidor({ ...base, relatorio: { mes: '2026-11', nome: 'November 2026', enviado: true } });
+    assert.ok(!enviado.includes('action="/server/g1/report"'));
+    assert.match(enviado, /November 2026 report was already sent/);
+    const semCanal = paginaServidor({ ...base, cfg: { ...base.cfg, reportChannelId: null }, relatorio: { mes: '2026-11', nome: 'November 2026', enviado: false } });
+    assert.match(semCanal, /Choose a report channel/);
+});

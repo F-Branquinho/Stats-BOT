@@ -5,7 +5,9 @@ const { definicoes } = require('../commands');
 const { tabela, porMes } = require('../leaderboard');
 const { temPermissao } = require('../membros');
 const { escolherVencedores, premiosPorJogador } = require('../report');
-const { intervalo } = require('../periodos');
+const { intervalo, agoraLisboa, mesAnterior } = require('../periodos');
+const { nomeDoMes } = require('../i18n');
+const { enviarRelatorio } = require('../envio');
 const { duos, mapas, mapasJogador, recordes } = require('../analises');
 const views = require('./views');
 const { TABELAS, ordemValida, paginaTabela, paginaPerfil } = require('./views-tabela');
@@ -150,8 +152,9 @@ function registar(app, { cliente, db, obterSessao, exigirSessao, exigirCsrf, cam
         return res.status(403).send(views.paginaErro("You don't have the Manage Server permission in this server.", { estado: 'No access', link: '/dashboard' }));
     }
 
-    async function renderServidor(req, guild, { cfg, erros = [], guardado = false } = {}) {
+    async function renderServidor(req, guild, { cfg, erros = [], guardado = false, relatorioEnviado = false } = {}) {
         const atual = cfg ?? db.servidor(guild.id);
+        const mes = mesAnterior(agoraLisboa().mes);
         return views.paginaServidor({
             sessao: req.sessao,
             guild,
@@ -162,6 +165,8 @@ function registar(app, { cliente, db, obterSessao, exigirSessao, exigirCsrf, cam
             avisos: permissoesEmFalta(guild, atual.reportChannelId),
             guardado,
             jogadores: jogadoresLigados().size,
+            relatorio: { mes, nome: nomeDoMes(mes, 'en'), enviado: db.relatorioEnviado(guild.id, mes) },
+            relatorioEnviado,
         });
     }
 
@@ -169,7 +174,29 @@ function registar(app, { cliente, db, obterSessao, exigirSessao, exigirCsrf, cam
         try {
             const guild = await servidorGerivel(req);
             if (!guild) return negar(req, res);
-            res.send(await renderServidor(req, guild, { guardado: req.query.saved === '1' }));
+            res.send(await renderServidor(req, guild, { guardado: req.query.saved === '1', relatorioEnviado: req.query.report === 'sent' }));
+        } catch (error) {
+            next(error);
+        }
+    });
+
+    // Sends last month's report now (once per month), e.g. for a server set up after the month ended
+    app.post('/server/:id/report', exigirSessao, exigirCsrf, async (req, res, next) => {
+        try {
+            const guild = await servidorGerivel(req);
+            if (!guild) return negar(req, res);
+            const mes = mesAnterior(agoraLisboa().mes);
+            const r = await enviarRelatorio({ client: cliente(), db, guildId: guild.id, mes });
+            if (r.ok) {
+                console.log(`📊 [${guild.name}] Report for ${mes} sent by ${req.sessao.nome} (${req.sessao.userId})`);
+                return res.redirect(`/server/${guild.id}?report=sent`);
+            }
+            const erros = {
+                ja_enviado: ['That report was already sent.'],
+                sem_canal: ['Choose a report channel and save first.'],
+                erro: [`Discord refused the message: ${r.mensagem}. Check the bot's permissions in the report channel.`],
+            }[r.motivo];
+            res.status(400).send(await renderServidor(req, guild, { erros }));
         } catch (error) {
             next(error);
         }

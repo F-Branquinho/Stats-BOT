@@ -75,3 +75,35 @@ test('the report makes no member lookups: it is sent even if Discord member fetc
     assert.strictEqual(enviadas.length, 1);
     assert.match(enviadas[0].content, /<@d1>/);
 });
+
+test('enviarRelatorio sends a given month right away, even for a server set up this month', async () => {
+    const { enviarRelatorio } = require('../src/envio');
+    const { db, client, enviadas } = preparar();
+    // Set up today (after November ended): the automatic report skips it, the manual one doesn't
+    db.guardarServidor('g-novo', { reportChannelId: 'c1', language: 'pt', reportEnabled: true }, new Date('2026-12-01T13:00:00Z'));
+    const guild = client.guilds.cache.get('g1');
+    client.guilds.cache = new Map([['g-novo', { ...guild, id: 'g-novo' }]]);
+    assert.deepStrictEqual(await enviarRelatorio({ client, db, guildId: 'g-novo', mes: '2026-10' }), { ok: true });
+    assert.strictEqual(enviadas.length, 1);
+    assert.match(enviadas[0].content, /outubro de 2026/);
+    assert.strictEqual(db.relatorioEnviado('g-novo', '2026-10'), true);
+    // Never twice for the same month
+    assert.deepStrictEqual(await enviarRelatorio({ client, db, guildId: 'g-novo', mes: '2026-10' }), { ok: false, motivo: 'ja_enviado' });
+    assert.strictEqual(enviadas.length, 1);
+});
+
+test('enviarRelatorio needs a report channel, and reports a failed send', async () => {
+    const { enviarRelatorio } = require('../src/envio');
+    const { db, client } = preparar({ falharEnvio: true });
+    db.guardarServidor('g1', { reportChannelId: null, language: 'pt', reportEnabled: true }, CONFIGURADO);
+    assert.deepStrictEqual(await enviarRelatorio({ client, db, guildId: 'g1', mes: '2026-10' }), { ok: false, motivo: 'sem_canal' });
+    db.guardarServidor('g1', { reportChannelId: 'c1', language: 'pt', reportEnabled: true }, CONFIGURADO);
+    const erro = console.error;
+    console.error = () => {};
+    try {
+        assert.deepStrictEqual(await enviarRelatorio({ client, db, guildId: 'g1', mes: '2026-10' }), { ok: false, motivo: 'erro', mensagem: 'Missing Access' });
+    } finally {
+        console.error = erro;
+    }
+    assert.strictEqual(db.relatorioEnviado('g1', '2026-10'), false);
+});
