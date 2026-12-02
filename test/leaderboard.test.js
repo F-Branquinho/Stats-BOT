@@ -50,8 +50,7 @@ test('totals and averages for this month', () => {
     assert.strictEqual(l.aim, 77);
     assert.strictEqual(l.leetify, 0.05);
     const ps = db.partidasDe(['s1'], '2026-10-01', null);
-    // Both matches were played solo: +1 point each
-    assert.strictEqual(l.pontos, ps[0].points + ps[1].points + 2);
+    assert.strictEqual(l.pontos, ps[0].points + ps[1].points);
     assert.strictEqual(l.hltv, Math.round(((ps[0].hltv_rating + ps[1].hltv_rating) / 2) * 100) / 100);
 });
 
@@ -264,15 +263,13 @@ test('tabela can keep only some match types', () => {
     assert.deepStrictEqual(tabela(db, ['s1'], 'mes', AGORA, { fontes: ['matchmaking_competitive'] }), []);
 });
 
-test('solo bonus: +1 point for each match with no linked player on the team, and a Solo count', () => {
+
+test('no solo bonus: points are only result + rating, whoever was on the team', () => {
     const db = abrirBD(':memory:');
     db.ligarJogador({ discordId: 'd1', steam64Id: 's1', nome: 'Ana' });
-    db.ligarJogador({ discordId: 'd2', steam64Id: 's2', nome: 'Rui' });
     partida(db, 's1', { id: 'a', initial_team_number: 2 });
-    partida(db, 's1', { id: 'b', initial_team_number: 2 });
-    partida(db, 's2', { id: 'b', initial_team_number: 2 });
-    const base = db.partidasDe(['s1'], null, null).reduce((t, p) => t + p.points, 0);
+    const [p] = db.partidasDe(['s1'], null, null);
     const [l] = tabela(db, ['s1'], 'mes', AGORA);
-    assert.strictEqual(l.solo, 1);
-    assert.strictEqual(l.pontos, base + 1);
+    assert.strictEqual(l.pontos, p.points);
+    assert.strictEqual(l.solo, undefined);
 });

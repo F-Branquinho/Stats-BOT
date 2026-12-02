@@ -2,6 +2,10 @@
 
 Each version is a GitHub tag. To install a specific version, see [Versions](README.md#versions) in the README.
 
+## v0.13.1
+
+- **Solo bonus removed.** The bot only knows linked players, so matches played with friends who aren't on the table counted as solo and gave free points (one player got 37 "solo" matches in a month without ever playing solo). Neither Leetify nor FACEIT says who queued together, so it can't be told reliably. Points are back to result + HLTV rating, the Solo column is gone, and every table, `/mvp` and the monthly report use the old points again.
+
 ## v0.13.0
 
 - **Role mention in the monthly report**: pick a role in the server settings (e.g. @cs) and the report starts by mentioning it, so everyone with that role is notified. The settings page warns if the role isn't mentionable and the bot can't mention it anyway.
